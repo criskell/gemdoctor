@@ -99,7 +99,7 @@ def embed(sources):
         if len(pcm) < RATE // 2:
             continue
         starts = [0]
-        while starts[-1] + HOP < len(pcm):
+        while starts[-1] + 2 * HOP < len(pcm):
             starts.append(starts[-1] + HOP)
         with torch.no_grad():
             result.append(np.stack([features(torch.from_numpy(np.resize(pcm[at:at + WINDOW], WINDOW))[None])[0].numpy()
