@@ -1,12 +1,41 @@
 {
   "manifest_version": 3,
   "name": "GemDoctor",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Bloqueia o gemidão do zap no WhatsApp Web antes de tocar.",
-  "content_scripts": [{
-    "matches": ["https://web.whatsapp.com/*"],
-    "js": ["detector.js", "reference.js", "fonts.js", "toast.js", "page.js"],
-    "run_at": "document_start",
-    "world": "MAIN"
-  }]
+  "content_scripts": [
+    {
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ],
+      "js": [
+        "detector.js",
+        "reference.js",
+        "fonts.js",
+        "toast.js",
+        "model.js",
+        "page.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "permissions": [
+    "offscreen"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
 }

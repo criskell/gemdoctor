@@ -7,25 +7,28 @@
   const verdicts = new Map();
   const allowedSources = new Set();
   const pendingPlays = new WeakMap();
-  async function isGemidao(source) {
+  async function analyse(source) {
     const bytes = await (await fetch(source)).arrayBuffer();
     const audio = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(bytes);
-    return score(audio.getChannelData(0), reference) >= THRESHOLD;
+    if (score(audio.getChannelData(0), reference) >= THRESHOLD) return 'known';
+    const again = await (await fetch(source)).arrayBuffer();
+    return await globalThis.GemidaoModel.soundsLikeMoan(again) ? 'suspect' : null;
   }
 
   function cachedVerdict(source) {
     if (!verdicts.has(source)) {
-      verdicts.set(source, isGemidao(source).catch(error => {
+      verdicts.set(source, analyse(source).catch(error => {
         console.warn('[gemdoctor] não consegui analisar:', error);
         verdicts.delete(source);
-        return false;
+        return null;
       }));
     }
     return verdicts.get(source);
   }
 
-  function showWarning(element, source) {
+  function showWarning(element, source, kind) {
     globalThis.GemidaoToast.show({
+      kind,
       onPlayAnyway() {
         allowedSources.add(source);
         originalPlay.call(element);
@@ -36,12 +39,12 @@
   async function playIfSafe(element, source) {
     const request = {};
     pendingPlays.set(element, request);
-    const blocked = await cachedVerdict(source);
+    const verdict = await cachedVerdict(source);
     if (pendingPlays.get(element) !== request) {
       throw new DOMException('Pausado durante a análise', 'AbortError');
     }
-    if (!blocked) return originalPlay.call(element);
-    showWarning(element, source);
+    if (!verdict) return originalPlay.call(element);
+    showWarning(element, source, verdict);
     throw new DOMException('Gemidão bloqueado', 'NotAllowedError');
   }
 

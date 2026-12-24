@@ -34,6 +34,19 @@
     'm15.5 9.5 5 5m0-5-5 5',
   ];
 
+  const COPY = {
+    known: {
+      title: 'É gemidão!',
+      text: 'Segurei o áudio antes de tocar. Ninguém ouviu nada.',
+      keep: 'Manter bloqueado',
+    },
+    suspect: {
+      title: 'Parece gemido',
+      text: 'Não é o gemidão conhecido, mas soa como um. Segurei antes de tocar.',
+      keep: 'Não tocar',
+    },
+  };
+
   let fontsLoaded = false;
   let dismiss = () => {};
 
@@ -70,7 +83,8 @@
     return svg;
   }
 
-  function show({ onPlayAnyway }) {
+  function show({ kind, onPlayAnyway }) {
+    const copy = COPY[kind];
     dismiss();
     loadFonts();
 
@@ -92,7 +106,7 @@
     };
 
     const keep = element('button', { type: 'button', className: 'primary', onclick: () => dismiss() },
-      'Manter bloqueado', element('kbd', { textContent: 'Esc' }));
+      copy.keep, element('kbd', { textContent: 'Esc' }));
     const play = element('button', { type: 'button', textContent: 'Tocar mesmo assim' });
     play.onclick = () => {
       dismiss();
@@ -103,8 +117,8 @@
       element('div', { className: 'body' },
         element('span', { className: 'icon' }, speakerIcon()),
         element('div', {},
-          element('h2', { textContent: 'É gemidão!' }),
-          element('p', { textContent: 'Segurei o áudio antes de tocar. Ninguém ouviu nada.' }))),
+          element('h2', { textContent: copy.title }),
+          element('p', { textContent: copy.text }))),
       element('div', { className: 'actions' }, keep, play));
     toast.setAttribute('role', 'alert');
 
