@@ -1,8 +1,12 @@
 # GemDoctor
 
+Português | [English](README.en.md)
+
 Extensão do Chrome que bloqueia o gemidão do zap no WhatsApp Web antes de tocar.
 
 A comparação do áudio é feita em Rust (WebAssembly), no próprio navegador.
+
+<img src="docs/toast.png" alt="Aviso de gemidão bloqueado" width="500">
 
 ## Instalar
 
