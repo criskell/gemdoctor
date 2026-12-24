@@ -1,8 +1,8 @@
 (() => {
   const RATE = 16000;
   const MAX_SECONDS = 120;
-  const THRESHOLD = 0.5;
-  const BANDS = 32;
+  const THRESHOLD = 0.14;
+  const MAX_PEAKS_PER_SECOND = 40;
 
   const bytes = Uint8Array.from(atob('__WASM__'), c => c.charCodeAt(0));
   const wasm = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
@@ -34,12 +34,12 @@
   }
 
   function fingerprint(pcm) {
-    const size = wasm.fingerprint_len(pcm.length);
-    return withBuffers([pcm.length, size], (audioPointer, framesPointer) => {
+    const size = 2 * MAX_PEAKS_PER_SECOND * Math.ceil(pcm.length / RATE);
+    return withBuffers([pcm.length, size], (audioPointer, peaksPointer) => {
       floats(audioPointer, pcm.length).set(pcm);
-      wasm.fingerprint(audioPointer, pcm.length, framesPointer);
-      const decibels = Array.from(floats(framesPointer, size), db => Math.round(db * 10) / 10);
-      return Array.from({ length: size / BANDS }, (_, i) => decibels.slice(i * BANDS, (i + 1) * BANDS));
+      const count = wasm.fingerprint(audioPointer, pcm.length, peaksPointer, size);
+      const values = floats(peaksPointer, 2 * count);
+      return Array.from({ length: count }, (_, i) => [values[2 * i], values[2 * i + 1]]);
     });
   }
 
