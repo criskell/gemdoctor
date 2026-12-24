@@ -3,6 +3,8 @@
   const MAX_SECONDS = 60;
   const MIN_SECONDS = 0.5;
   const TIMEOUT_MS = 6000;
+  const LOUD_PERCENTILE = 0.999;
+  const QUIETEST_LEVEL = 0.05;
   const pending = new Map();
 
   addEventListener('message', event => {
@@ -18,6 +20,13 @@
     return btoa(binary);
   }
 
+  function level(pcm) {
+    const sorted = pcm.map(Math.abs).sort();
+    const loud = sorted[Math.floor((sorted.length - 1) * LOUD_PERCENTILE)];
+    const gain = 1 / Math.max(loud, QUIETEST_LEVEL);
+    return gain > 1 ? pcm.map(value => value * gain) : pcm;
+  }
+
   async function soundsLikeMoan(bytes) {
     const audio = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(bytes);
     if (audio.duration < MIN_SECONDS) return false;
@@ -27,7 +36,7 @@
       setTimeout(resolve, TIMEOUT_MS, false);
     });
     const pcm = audio.getChannelData(0).subarray(0, RATE * MAX_SECONDS);
-    postMessage({ type: 'gemdoctor:ask', id, audio: encode(pcm) }, location.origin);
+    postMessage({ type: 'gemdoctor:ask', id, audio: encode(level(pcm)) }, location.origin);
     return answer.finally(() => pending.delete(id));
   }
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GemDoctor",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Bloqueia o gemidão do zap no WhatsApp Web antes de tocar.",
   "content_scripts": [
     {
