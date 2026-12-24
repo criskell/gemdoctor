@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.GemDoctor" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#34D399</item>
+        <item name="android:windowBackground">#07130F</item>
+        <item name="android:statusBarColor">#07130F</item>
+        <item name="android:navigationBarColor">#07130F</item>
+    </style>
+</resources>
