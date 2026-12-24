@@ -21,7 +21,7 @@ The interface is in Portuguese.
 
 ## Limits
 
-- The classifier was trained on only 7 examples: it can miss a moan or hold a normal audio.
+- The classifier was trained on only 7 moan examples: it can miss a moan or hold a normal audio, mostly screams.
 - If analysis fails, the audio plays.
 
 ## Develop

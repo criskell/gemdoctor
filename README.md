@@ -19,7 +19,7 @@ Tudo roda no próprio navegador, em duas camadas:
 
 ## Limites
 
-- O classificador foi treinado com só 7 exemplos: pode deixar passar gemido ou segurar áudio normal.
+- O classificador foi treinado com só 7 exemplos de gemido: pode deixar passar gemido ou segurar áudio normal, principalmente grito.
 - Se a análise falhar, o áudio toca.
 
 ## Desenvolver
