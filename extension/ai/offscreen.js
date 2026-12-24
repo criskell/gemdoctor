@@ -1,6 +1,6 @@
 import * as ort from './ort.wasm.min.mjs';
 
-const THRESHOLD = 0.649;
+const THRESHOLD = 0.76;
 const WINDOW = 160000;
 const HOP = 80000;
 
