@@ -18,7 +18,6 @@ import dev.gemdoctor.ui.body
 import dev.gemdoctor.ui.bold
 import dev.gemdoctor.ui.primaryButton
 import dev.gemdoctor.ui.screen
-import dev.gemdoctor.ui.showState
 
 class CaptureActivity : Activity() {
     private lateinit var toggle: Button
@@ -33,7 +32,7 @@ class CaptureActivity : Activity() {
         screen("Ouvir e cortar") {
             add(state, 20)
             add(toggle, 12)
-            add(body(EXPLANATION, 13f), 24)
+            add(body(EXPLANATION), 24)
         }
     }
 
@@ -93,7 +92,7 @@ class CaptureActivity : Activity() {
 
     private fun render() {
         val running = CaptureService.running
-        state.showState(running, if (running) "Proteção ligada" else "Proteção desligada")
+        state.text = if (running) "Proteção ligada" else "Proteção desligada"
         toggle.text = if (running) "Desligar" else "Ligar"
     }
 

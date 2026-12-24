@@ -1,4 +1,4 @@
 <resources>
-    <color name="background">#07130F</color>
-    <color name="accent">#34D399</color>
+    <color name="brand">#34D399</color>
+    <color name="ink">#03130C</color>
 </resources>

@@ -16,7 +16,6 @@ import dev.gemdoctor.ui.bold
 import dev.gemdoctor.ui.outlineButton
 import dev.gemdoctor.ui.primaryButton
 import dev.gemdoctor.ui.screen
-import dev.gemdoctor.ui.showState
 
 class QuietActivity : Activity() {
     private lateinit var prefs: QuietPrefs
@@ -40,7 +39,6 @@ class QuietActivity : Activity() {
                 "Com o WhatsApp aberto e sem fone, o volume de mídia fica no zero. " +
                     "Ele volta quando você sai do WhatsApp ou conecta um fone. " +
                     "Para ouvir um áudio, toque em \"Ouvir\" na notificação.",
-                13f,
             ), 24)
         }
         requestNotifications()
@@ -63,14 +61,11 @@ class QuietActivity : Activity() {
         access.visibility = if (allowed) View.GONE else View.VISIBLE
         toggle.text = if (prefs.enabled) "Desligar" else "Ligar"
         toggle.isEnabled = allowed || prefs.enabled
-        status.showState(
-            allowed && prefs.enabled,
-            when {
-                !allowed -> "Falta permitir o acesso ao uso para saber quando o WhatsApp está aberto."
-                prefs.enabled -> "Proteção ligada"
-                else -> "Proteção desligada"
-            },
-        )
+        status.text = when {
+            !allowed -> "Falta permitir o acesso ao uso para saber quando o WhatsApp está aberto."
+            prefs.enabled -> "Proteção ligada"
+            else -> "Proteção desligada"
+        }
     }
 
     private fun requestNotifications() {

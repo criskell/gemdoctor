@@ -10,14 +10,12 @@ import android.provider.DocumentsContract
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
-import dev.gemdoctor.ui.Palette
 import dev.gemdoctor.ui.add
 import dev.gemdoctor.ui.body
 import dev.gemdoctor.ui.bold
 import dev.gemdoctor.ui.outlineButton
 import dev.gemdoctor.ui.primaryButton
 import dev.gemdoctor.ui.screen
-import dev.gemdoctor.ui.showState
 
 class FolderActivity : Activity() {
     private lateinit var settings: WatchSettings
@@ -28,7 +26,7 @@ class FolderActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings = WatchSettings(this)
-        folderText = body(size = 12f, color = Palette.muted)
+        folderText = body(size = 14f)
         stateText = body().bold()
         toggle = primaryButton { toggleProtection() }
         screen("Vigiar a pasta") {
@@ -40,7 +38,6 @@ class FolderActivity : Activity() {
                 "Os áudios e vídeos que chegarem no WhatsApp depois de ligar a proteção são analisados " +
                     "no próprio aparelho. Se parecer o gemidão, você recebe um aviso.\n\n" +
                     "Toque em \"Escolher pasta\", abra Android/media/com.whatsapp e confirme em \"Usar esta pasta\".",
-                13f,
             ), 24)
         }
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
@@ -97,14 +94,11 @@ class FolderActivity : Activity() {
         val access = settings.hasAccess()
         val enabled = access && settings.enabled
         val notifications = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
-        stateText.showState(
-            enabled && notifications,
-            when {
-                !enabled -> "Proteção desligada"
-                !notifications -> "Ligada, mas as notificações estão bloqueadas: você não será avisado"
-                else -> "Proteção ligada"
-            },
-        )
+        stateText.text = when {
+            !enabled -> "Proteção desligada"
+            !notifications -> "Ligada, mas as notificações estão bloqueadas. Você não será avisado."
+            else -> "Proteção ligada"
+        }
         folderText.text = if (access) {
             "Pasta: ${DocumentsContract.getTreeDocumentId(settings.folder).substringAfter(':')}"
         } else {
