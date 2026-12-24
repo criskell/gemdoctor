@@ -1,105 +1,144 @@
 package dev.gemdoctor.ui
 
+import android.animation.AnimatorInflater
 import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import dev.gemdoctor.R
 
-object Palette {
-    val background = Color.parseColor("#34D399")
-    val ink = Color.parseColor("#03130C")
-    val disabled = Color.parseColor("#8003130C")
-    val danger = Color.parseColor("#FF6B81")
-    val warning = Color.parseColor("#F4C95D")
-}
+private const val EDGE = 4
 
 fun Context.dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
 fun Context.box(fill: Int, stroke: Int = fill): Drawable = GradientDrawable().apply {
-    setColor(fill)
-    setStroke(dp(1), stroke)
+    setColor(getColor(fill))
+    setStroke(dp(1), getColor(stroke))
     cornerRadius = dp(2).toFloat()
 }
 
-private fun pressable(content: Drawable?, ripple: String): Drawable =
-    RippleDrawable(ColorStateList.valueOf(Color.parseColor(ripple)), content, ColorDrawable(Color.WHITE))
+private fun Context.key(fill: Int, edge: Int): Drawable {
+    val raised = LayerDrawable(arrayOf(box(edge), box(fill, edge))).apply {
+        setLayerInset(0, 0, dp(EDGE), 0, 0)
+        setLayerInset(1, 0, 0, 0, dp(EDGE))
+    }
+    val pressed = LayerDrawable(arrayOf(box(fill, R.color.action))).apply { setLayerInset(0, 0, 0, 0, dp(EDGE)) }
+    return StateListDrawable().apply {
+        addState(intArrayOf(android.R.attr.state_pressed), pressed)
+        addState(intArrayOf(android.R.attr.state_focused), pressed.constantState?.newDrawable(resources) ?: pressed)
+        addState(intArrayOf(), raised)
+    }
+}
 
-fun Context.title(value: String, size: Float = 40f) = TextView(this).apply {
+private fun View.sinkOnPress() {
+    stateListAnimator = AnimatorInflater.loadStateListAnimator(context, R.animator.key_press)
+}
+
+fun Context.title(value: String = "", size: Float = 26f) = TextView(this).apply {
     text = value
     textSize = size
     typeface = resources.getFont(R.font.geist_pixel)
-    setTextColor(Palette.ink)
+    setTextColor(getColor(R.color.ink))
     letterSpacing = -0.02f
     includeFontPadding = false
 }
 
-fun Context.body(value: String = "", size: Float = 16f) = TextView(this).apply {
+fun Context.body(value: String = "", size: Float = 14f, color: Int = R.color.text) = TextView(this).apply {
     text = value
     textSize = size
-    setTextColor(Palette.ink)
-    setLineSpacing(0f, 1.2f)
+    typeface = resources.getFont(R.font.geist_mono)
+    setTextColor(getColor(color))
+    setLineSpacing(0f, 1.25f)
 }
 
-fun TextView.bold() = apply { typeface = Typeface.DEFAULT_BOLD }
+fun TextView.bold() = apply { fontVariationSettings = "'wght' 650" }
 
-private fun Context.button(label: String, onClick: () -> Unit) = Button(this).apply {
+fun Button.filled(on: Boolean) = apply {
+    val ink = context.getColor(if (on) R.color.on_action else R.color.ink)
+    background = if (on) context.key(R.color.action, R.color.action_edge) else context.key(R.color.surface, R.color.edge)
+    setTextColor(ink)
+    compoundDrawableTintList = ColorStateList.valueOf(ink)
+    setPadding(context.dp(16), context.dp(14), context.dp(16), context.dp(14 + EDGE))
+}
+
+fun Context.button(label: String = "", icon: Int = 0, onClick: () -> Unit) = Button(this).apply {
     text = label
-    textSize = 16f
-    typeface = Typeface.DEFAULT_BOLD
+    textSize = 15f
+    typeface = Typeface.create(resources.getFont(R.font.geist_mono), 600, false)
     isAllCaps = false
-    stateListAnimator = null
-    minHeight = dp(56)
-    setPadding(dp(16), dp(12), dp(16), dp(12))
+    minHeight = dp(56 + EDGE)
+    if (icon != 0) {
+        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        compoundDrawablePadding = dp(12)
+        setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
+    }
     setOnClickListener { onClick() }
+    filled(true)
+    sinkOnPress()
 }
 
-private fun states(enabled: Drawable, disabled: Drawable, ripple: String) = StateListDrawable().apply {
-    addState(intArrayOf(android.R.attr.state_enabled), pressable(enabled, ripple))
-    addState(intArrayOf(), disabled)
+fun ImageView.lit(on: Boolean) {
+    background = if (on) context.box(R.color.action) else context.box(R.color.background, R.color.edge)
+    imageTintList = ColorStateList.valueOf(context.getColor(if (on) R.color.on_action else R.color.action))
 }
 
-private fun colors(enabled: Int) = ColorStateList(
-    arrayOf(intArrayOf(android.R.attr.state_enabled), intArrayOf()),
-    intArrayOf(enabled, Palette.disabled),
-)
-
-fun Context.primaryButton(label: String = "", onClick: () -> Unit) = button(label, onClick).apply {
-    background = states(box(Palette.ink), box(Color.TRANSPARENT, Palette.disabled), "#40FFFFFF")
-    setTextColor(colors(Color.WHITE))
+fun Context.tile(icon: Int, size: Int = 48) = ImageView(this).apply {
+    setImageResource(icon)
+    setPadding(dp(size / 5), dp(size / 5), dp(size / 5), dp(size / 5))
+    layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
+    lit(true)
 }
 
-fun Context.outlineButton(label: String = "", onClick: () -> Unit) = button(label, onClick).apply {
-    background = states(box(Color.TRANSPARENT, Palette.ink), box(Color.TRANSPARENT, Palette.disabled), "#3003130C")
-    setTextColor(colors(Palette.ink))
+fun TextView.showState(on: Boolean) {
+    text = if (on) "Ligada" else "Desligada"
+    setTextColor(context.getColor(if (on) R.color.action else R.color.secondary))
 }
 
-fun Context.divider() = View(this).apply {
-    setBackgroundColor(Palette.ink)
-    layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(1))
-}
+class OptionRow(context: Context, name: String, detail: String, icon: Int, onClick: () -> Unit) : LinearLayout(context) {
+    private val tile = context.tile(icon)
+    private val state = context.body(size = 13f).bold()
 
-fun Context.row(name: String, detail: String, onClick: () -> Unit) = LinearLayout(this).apply {
-    orientation = LinearLayout.VERTICAL
-    setPadding(dp(24), dp(22), dp(24), dp(22))
-    background = pressable(null, "#3003130C")
-    isFocusable = true
-    setOnClickListener { onClick() }
-    add(title(name, 24f))
-    add(body(detail), 8)
+    init {
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(context.dp(16), context.dp(16), context.dp(12), context.dp(16 + EDGE))
+        background = context.key(R.color.surface, R.color.edge)
+        isFocusable = true
+        setOnClickListener { onClick() }
+        sinkOnPress()
+        addView(tile)
+        addView(LinearLayout(context).apply {
+            orientation = VERTICAL
+            add(context.title(name, 20f))
+            add(context.body(detail, 13f), 6)
+            add(state, 4)
+        }, LayoutParams(0, WRAP_CONTENT, 1f).apply {
+            marginStart = context.dp(16)
+            marginEnd = context.dp(8)
+        })
+        addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_forward)
+            imageTintList = ColorStateList.valueOf(context.getColor(R.color.secondary))
+        }, LayoutParams(context.dp(20), context.dp(20)))
+    }
+
+    fun show(on: Boolean) {
+        tile.lit(on)
+        state.showState(on)
+    }
 }
 
 fun LinearLayout.add(view: View, top: Int = 0) = view.also {
@@ -109,16 +148,30 @@ fun LinearLayout.add(view: View, top: Int = 0) = view.also {
     })
 }
 
-fun Activity.screen(heading: String, margin: Int = 24, content: LinearLayout.() -> Unit) {
+private fun Activity.backButton() = ImageButton(this).apply {
+    setImageResource(R.drawable.ic_back)
+    imageTintList = ColorStateList.valueOf(getColor(R.color.ink))
+    setBackgroundResource(android.R.color.transparent)
+    contentDescription = "Voltar"
+    layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+    setOnClickListener { finish() }
+}
+
+fun Activity.screen(heading: String, icon: Int, back: Boolean = true, content: LinearLayout.() -> Unit) {
     val column = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(margin), dp(40), dp(margin), dp(32))
-        add(title(heading).apply { setPadding(dp(24 - margin), 0, dp(24 - margin), 0) })
+        setPadding(dp(20), dp(if (back) 8 else 24), dp(20), dp(32))
+        if (back) add(backButton()).apply { translationX = -dp(12).toFloat() }
+        add(LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(tile(icon))
+            addView(title(heading), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(16) })
+        }, if (back) 8 else 0)
         content()
     }
     setContentView(ScrollView(this).apply {
         fitsSystemWindows = true
-        setBackgroundColor(Palette.background)
+        setBackgroundColor(getColor(R.color.background))
         addView(column)
     })
 }

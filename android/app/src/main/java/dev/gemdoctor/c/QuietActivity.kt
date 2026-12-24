@@ -10,33 +10,38 @@ import android.provider.Settings
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
+import dev.gemdoctor.R
 import dev.gemdoctor.ui.add
 import dev.gemdoctor.ui.body
 import dev.gemdoctor.ui.bold
-import dev.gemdoctor.ui.outlineButton
-import dev.gemdoctor.ui.primaryButton
+import dev.gemdoctor.ui.button
+import dev.gemdoctor.ui.filled
 import dev.gemdoctor.ui.screen
+import dev.gemdoctor.ui.showState
 
 class QuietActivity : Activity() {
     private lateinit var prefs: QuietPrefs
     private lateinit var status: TextView
+    private lateinit var need: TextView
     private lateinit var access: Button
     private lateinit var toggle: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = QuietPrefs(this)
-        status = body().bold()
-        access = outlineButton("Permitir acesso ao uso") {
+        status = body(size = 16f).bold()
+        need = body("Para ligar, o app precisa saber quando o WhatsApp está aberto. Na próxima tela, escolha GemDoctor e permita.", 13f)
+        access = button("Permitir acesso ao uso", R.drawable.ic_key) {
             startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         }
-        toggle = primaryButton { toggleProtection() }
-        screen("Volume zero") {
+        toggle = button(icon = R.drawable.ic_power) { toggleProtection() }
+        screen("Volume zero sem fone", R.drawable.ic_headphones) {
             add(status, 20)
-            add(access, 12)
-            add(toggle, 8)
+            add(need, 4)
+            add(access, 16)
+            add(toggle, 12)
             add(body(
-                "Com o WhatsApp aberto e sem fone, o volume de mídia fica no zero. " +
+                "Com o WhatsApp aberto e sem fone, o volume de mídia fica em zero. " +
                     "Ele volta quando você sai do WhatsApp ou conecta um fone. " +
                     "Para ouvir um áudio, toque em \"Ouvir\" na notificação.",
             ), 24)
@@ -58,14 +63,12 @@ class QuietActivity : Activity() {
 
     private fun render() {
         val allowed = ForegroundApps.hasAccess(this)
-        access.visibility = if (allowed) View.GONE else View.VISIBLE
+        status.showState(allowed && prefs.enabled)
+        need.visibility = if (allowed) View.GONE else View.VISIBLE
+        access.visibility = need.visibility
+        toggle.visibility = if (allowed || prefs.enabled) View.VISIBLE else View.GONE
         toggle.text = if (prefs.enabled) "Desligar" else "Ligar"
-        toggle.isEnabled = allowed || prefs.enabled
-        status.text = when {
-            !allowed -> "Falta permitir o acesso ao uso para saber quando o WhatsApp está aberto."
-            prefs.enabled -> "Proteção ligada"
-            else -> "Proteção desligada"
-        }
+        toggle.filled(!prefs.enabled)
     }
 
     private fun requestNotifications() {

@@ -7,37 +7,41 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
+import android.view.View
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
+import dev.gemdoctor.R
 import dev.gemdoctor.ui.add
 import dev.gemdoctor.ui.body
 import dev.gemdoctor.ui.bold
-import dev.gemdoctor.ui.outlineButton
-import dev.gemdoctor.ui.primaryButton
+import dev.gemdoctor.ui.button
+import dev.gemdoctor.ui.filled
 import dev.gemdoctor.ui.screen
+import dev.gemdoctor.ui.showState
 
 class FolderActivity : Activity() {
     private lateinit var settings: WatchSettings
     private lateinit var folderText: TextView
     private lateinit var stateText: TextView
     private lateinit var toggle: Button
+    private lateinit var choose: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings = WatchSettings(this)
-        folderText = body(size = 14f)
-        stateText = body().bold()
-        toggle = primaryButton { toggleProtection() }
-        screen("Vigiar a pasta") {
+        folderText = body(size = 13f)
+        stateText = body(size = 16f).bold()
+        toggle = button(icon = R.drawable.ic_power) { toggleProtection() }
+        choose = button(icon = R.drawable.ic_folder) { chooseFolder() }
+        screen("Vigiar a pasta", R.drawable.ic_folder) {
             add(stateText, 20)
-            add(toggle, 12)
-            add(outlineButton("Escolher pasta") { chooseFolder() }, 8)
-            add(folderText, 12)
+            add(folderText, 4)
+            add(toggle, 16)
+            add(choose, 12)
             add(body(
-                "Os áudios e vídeos que chegarem no WhatsApp depois de ligar a proteção são analisados " +
-                    "no próprio aparelho. Se parecer o gemidão, você recebe um aviso.\n\n" +
-                    "Toque em \"Escolher pasta\", abra Android/media/com.whatsapp e confirme em \"Usar esta pasta\".",
+                "O app analisa no próprio celular os áudios e vídeos que chegarem no WhatsApp " +
+                    "depois que você ligar. Se um deles for o gemidão, você recebe um aviso.",
             ), 24)
         }
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
@@ -94,18 +98,17 @@ class FolderActivity : Activity() {
         val access = settings.hasAccess()
         val enabled = access && settings.enabled
         val notifications = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
-        stateText.text = when {
-            !enabled -> "Proteção desligada"
-            !notifications -> "Ligada, mas as notificações estão bloqueadas. Você não será avisado."
-            else -> "Proteção ligada"
+        stateText.showState(enabled)
+        folderText.text = when {
+            !access -> "Para ligar, o app precisa ver a pasta do WhatsApp. Na próxima tela, toque em \"Usar esta pasta\"."
+            enabled && !notifications -> "As notificações estão bloqueadas, então você não será avisado."
+            else -> "Pasta: ${DocumentsContract.getTreeDocumentId(settings.folder).substringAfter(':')}"
         }
-        folderText.text = if (access) {
-            "Pasta: ${DocumentsContract.getTreeDocumentId(settings.folder).substringAfter(':')}"
-        } else {
-            "Nenhuma pasta escolhida"
-        }
-        toggle.text = if (enabled) "Desligar proteção" else "Ligar proteção"
-        toggle.isEnabled = access
+        toggle.visibility = if (access) View.VISIBLE else View.GONE
+        toggle.text = if (enabled) "Desligar" else "Ligar"
+        toggle.filled(!enabled)
+        choose.text = if (access) "Trocar pasta" else "Escolher pasta"
+        choose.filled(!access)
     }
 
     private companion object {

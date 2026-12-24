@@ -13,11 +13,14 @@ import android.provider.Settings
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
+import dev.gemdoctor.R
 import dev.gemdoctor.ui.add
 import dev.gemdoctor.ui.body
 import dev.gemdoctor.ui.bold
-import dev.gemdoctor.ui.primaryButton
+import dev.gemdoctor.ui.button
+import dev.gemdoctor.ui.filled
 import dev.gemdoctor.ui.screen
+import dev.gemdoctor.ui.showState
 
 class CaptureActivity : Activity() {
     private lateinit var toggle: Button
@@ -25,11 +28,11 @@ class CaptureActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        state = body().bold()
-        toggle = primaryButton {
+        state = body(size = 16f).bold()
+        toggle = button(icon = R.drawable.ic_power) {
             if (CaptureService.running) CaptureService.stop(this) else requestAudio()
         }
-        screen("Ouvir e cortar") {
+        screen("Ouvir e cortar", R.drawable.ic_listen) {
             add(state, 20)
             add(toggle, 12)
             add(body(EXPLANATION), 24)
@@ -92,7 +95,8 @@ class CaptureActivity : Activity() {
 
     private fun render() {
         val running = CaptureService.running
-        state.text = if (running) "Proteção ligada" else "Proteção desligada"
+        state.showState(running)
+        toggle.filled(!running)
         toggle.text = if (running) "Desligar" else "Ligar"
     }
 
@@ -100,12 +104,11 @@ class CaptureActivity : Activity() {
         const val REQUEST_AUDIO = 1
         const val REQUEST_PROJECTION = 2
         const val EXPLANATION =
-            "Enquanto estiver ligado, o app ouve uma cópia do que o celular está tocando. " +
-                "Se reconhecer o gemidão, zera o volume de mídia na hora, avisa você e " +
-                "devolve o volume alguns segundos depois.\n\n" +
-                "O começo do áudio (cerca de 2 segundos) ainda vai tocar.\n\n" +
-                "O Android vai pedir permissão de áudio e de captura de tela. A imagem da tela " +
-                "não é usada, e nenhum som é gravado nem enviado para lugar nenhum.\n\n" +
-                "Alguns apps não deixam copiar o áudio deles; nesses casos não há o que cortar."
+            "O app ouve o que o celular está tocando. Quando reconhece o gemidão, zera o volume, " +
+                "avisa você e devolve o volume alguns segundos depois.\n\n" +
+                "Os primeiros 2 segundos, mais ou menos, ainda tocam. " +
+                "Alguns apps não deixam ouvir o áudio deles, e aí não há como cortar.\n\n" +
+                "Ao ligar, o Android pede permissão de áudio e de captura de tela. " +
+                "A imagem da tela não é usada, e nenhum som é gravado nem enviado."
     }
 }
