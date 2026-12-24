@@ -231,6 +231,20 @@ pub unsafe extern "C" fn dealloc(ptr: *mut f32, len: usize) {
 }
 
 #[no_mangle]
+pub extern "C" fn fingerprint_len(pcm_len: usize) -> usize {
+    if pcm_len < FRAME_SIZE {
+        return 0;
+    }
+    ((pcm_len - FRAME_SIZE) / HOP_SIZE + 1) * BANDS
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn fingerprint(pcm: *const f32, pcm_len: usize, out: *mut f32) {
+    let decibels = Spectrum::new().fingerprint(core::slice::from_raw_parts(pcm, pcm_len));
+    core::slice::from_raw_parts_mut(out, decibels.len()).copy_from_slice(&decibels);
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn score(
     pcm: *const f32,
     pcm_len: usize,
