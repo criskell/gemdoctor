@@ -4,7 +4,10 @@ Português | [English](README.en.md)
 
 Extensão do Chrome que bloqueia o gemidão do zap no WhatsApp Web antes de tocar.
 
-A comparação do áudio é feita em Rust (WebAssembly), no próprio navegador.
+Tudo roda no próprio navegador, em duas camadas:
+
+1. **Impressão digital** (Rust, WebAssembly): reconhece o gemidão clássico.
+2. **Modelo** ([EfficientAT mn04](https://github.com/fschmid56/EfficientAT) + classificador próprio): segura o que soa como gemido.
 
 <img src="docs/toast.png" alt="Aviso de gemidão bloqueado" width="500">
 
@@ -16,7 +19,7 @@ A comparação do áudio é feita em Rust (WebAssembly), no próprio navegador.
 
 ## Limites
 
-- Reconhece só o gemidão de referência.
+- O classificador foi treinado com só 7 exemplos: pode deixar passar gemido ou segurar áudio normal.
 - Se a análise falhar, o áudio toca.
 
 ## Desenvolver
@@ -28,5 +31,16 @@ node test/run.mjs referencia.ogg
 ```
 
 Precisa de Node, ffmpeg e Rust com o alvo `wasm32-unknown-unknown`.
+
+### Treinar o modelo
+
+Precisa de Python com `torch`, `torchaudio`, `torchvision` e `onnx`, um clone do [EfficientAT](https://github.com/fschmid56/EfficientAT) e os pesos [`mn04_as`](https://github.com/fschmid56/EfficientAT/releases/tag/v0.0.1).
+
+```sh
+python tools/train-model.py --efficientat EfficientAT --weights mn04_as.pt \
+  --positives gemidos/ --negatives audios-normais/
+```
+
+O script grava `extension/ai/gemido.onnx` e atualiza o limiar.
 
 A pasta `web` tem uma página para checar arquivos no celular.
