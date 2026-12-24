@@ -39,10 +39,19 @@ Requires Node, ffmpeg and Rust with the `wasm32-unknown-unknown` target.
 Requires Python with `torch`, `torchaudio`, `torchvision` and `onnx`, a clone of [EfficientAT](https://github.com/fschmid56/EfficientAT) and the [`mn04_as`](https://github.com/fschmid56/EfficientAT/releases/tag/v0.0.1) weights.
 
 ```sh
-python tools/train-model.py --efficientat EfficientAT --weights mn04_as.pt \
+python tools/train-model.py --efficientat EfficientAT --weights mn04_as_mAP_432.pt \
   --positives moans/ --negatives normal-audio/
 ```
 
-The script writes `extension/ai/gemido.onnx` and updates the threshold.
+The published model also uses public data as negative examples:
+
+```sh
+  --nonspeech train.zip --nonspeech-csv train.csv --nonspeech-test-csv test.csv \
+  --vocalsound vs_release_44k.zip
+```
+
+Those are [Nonspeech7k](https://zenodo.org/records/6967442) and [VocalSound](https://github.com/YuanGongND/vocalsound).
+
+The script writes `extension/ai/gemido.onnx` and the threshold (`--threshold`, default 0.76).
 
 The `web` folder has a page to check files on a phone.

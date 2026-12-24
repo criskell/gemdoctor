@@ -1,18 +1,29 @@
-import argparse, contextlib, io, os, re, subprocess, sys
+import argparse, contextlib, csv, io, os, re, subprocess, sys, zipfile
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent.parent
+
 parser = argparse.ArgumentParser(description='Train the moan classifier on top of EfficientAT mn04_as.')
-parser.add_argument('--efficientat', required=True, type=Path)
-parser.add_argument('--weights', required=True, type=Path)
-parser.add_argument('--positives', required=True, nargs='+', type=Path)
-parser.add_argument('--negatives', required=True, nargs='+', type=Path)
-parser.add_argument('--output', type=Path, default=Path(__file__).resolve().parent.parent / 'extension/ai')
-parser.add_argument('--allowed-false-alarms', type=float, default=0.015)
+parser.add_argument('--efficientat', required=True, type=Path, help='clone of fschmid56/EfficientAT')
+parser.add_argument('--weights', required=True, type=Path, help='mn04_as_mAP_432.pt')
+parser.add_argument('--data', type=Path, help='.npz with precomputed positive_* and negative_* embeddings')
+parser.add_argument('--positives', nargs='+', type=Path, default=[], help='audio files or folders with moans')
+parser.add_argument('--negatives', nargs='+', type=Path, default=[], help='your own normal audio')
+parser.add_argument('--nonspeech', type=Path, help='Nonspeech7k train.zip')
+parser.add_argument('--nonspeech-csv', type=Path)
+parser.add_argument('--nonspeech-test-csv', type=Path)
+parser.add_argument('--vocalsound', type=Path, help='VocalSound 44.1 kHz zip')
+parser.add_argument('--local-share', type=float, default=0.7, help='weight of your own audio among the negatives')
+parser.add_argument('--threshold', type=float, default=0.76)
+parser.add_argument('--output', type=Path, default=ROOT / 'extension/ai')
 args = parser.parse_args()
-for name in ('efficientat', 'weights', 'output'):
-    setattr(args, name, getattr(args, name).resolve())
-args.positives = [path.resolve() for path in args.positives]
-args.negatives = [path.resolve() for path in args.negatives]
+if args.nonspeech and not (args.nonspeech_csv and args.nonspeech_test_csv):
+    parser.error('--nonspeech needs --nonspeech-csv and --nonspeech-test-csv')
+for name, value in vars(args).items():
+    if isinstance(value, Path):
+        setattr(args, name, value.resolve())
+    elif isinstance(value, list):
+        setattr(args, name, [path.resolve() for path in value])
 
 sys.path.append(str(args.efficientat))
 os.chdir(args.efficientat)
@@ -27,25 +38,8 @@ RATE = 32000
 WINDOW = RATE * 5
 HOP = WINDOW // 2
 MAX_SECONDS = 60
-FOLDS = 5
+BLOCKS = 7
 EXTENSIONS = {'.ogg', '.oga', '.opus', '.wav', '.mp3', '.mp4', '.m4a'}
-
-
-def audio_files(paths):
-    found = [file for path in paths for file in (sorted(path.rglob('*')) if path.is_dir() else [path])]
-    return [file for file in found if file.suffix.lower() in EXTENSIONS]
-
-
-def windows(file):
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-t', str(MAX_SECONDS), '-i', str(file), '-vn', '-ac', '1',
-                          '-ar', str(RATE), '-f', 'f32le', '-'], capture_output=True).stdout
-    pcm = np.frombuffer(raw[:len(raw) // 4 * 4], dtype=np.float32)
-    if len(pcm) < RATE // 2:
-        return []
-    starts = [0]
-    while starts[-1] + HOP < len(pcm):
-        starts.append(starts[-1] + HOP)
-    return [np.resize(pcm[at:at + WINDOW], WINDOW).copy() for at in starts]
 
 
 class Features(nn.Module):
@@ -87,63 +81,113 @@ class Classifier(nn.Module):
         return torch.sigmoid((z / z.norm()) @ self.weight + self.bias)
 
 
-def train(positives, negatives):
-    x = np.concatenate(positives + negatives)
-    y = np.concatenate([np.ones(sum(map(len, positives))), np.zeros(sum(map(len, negatives)))])
+features = Features().eval()
+
+
+def decode(source):
+    data = source if isinstance(source, bytes) else None
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', '-' if data else str(source), '-t', str(MAX_SECONDS), '-vn',
+                          '-ac', '1', '-ar', str(RATE), '-f', 'f32le', '-'], input=data, capture_output=True).stdout
+    pcm = np.frombuffer(raw[:len(raw) // 4 * 4], dtype=np.float32)
+    return (np.clip(pcm, -1, 1) * 32767).astype(np.int16).astype(np.float32) / 32767
+
+
+def embed(sources):
+    result = []
+    for source in sources:
+        pcm = decode(source)
+        if len(pcm) < RATE // 2:
+            continue
+        starts = [0]
+        while starts[-1] + HOP < len(pcm):
+            starts.append(starts[-1] + HOP)
+        with torch.no_grad():
+            result.append(np.stack([features(torch.from_numpy(np.resize(pcm[at:at + WINDOW], WINDOW))[None])[0].numpy()
+                                    for at in starts]))
+    return result
+
+
+def audio_files(paths):
+    found = [file for path in paths for file in (sorted(path.rglob('*')) if path.is_dir() else [path])]
+    return [file for file in found if file.suffix.lower() in EXTENSIONS]
+
+
+def from_zip(path, wanted):
+    with zipfile.ZipFile(path) as archive:
+        names = [name for name in archive.namelist()
+                 if name.lower().endswith('.wav') and '__MACOSX' not in name and wanted(os.path.basename(name))]
+        return embed(archive.read(name) for name in names)
+
+
+def table(path):
+    with open(path) as file:
+        return list(csv.DictReader(file))
+
+
+def fit(positives, sources, shares):
+    x = np.concatenate(positives + sum(sources, []))
+    y = np.zeros(len(x))
+    y[:sum(map(len, positives))] = 1
     mean, sd = x.mean(0), x.std(0) + 1e-6
     z = (x - mean) / sd
-    z /= np.linalg.norm(z, axis=1, keepdims=True)
-    share = np.where(y == 1, 0.5 / y.sum(), 0.5 / (len(y) - y.sum()))
-    weight, bias = np.zeros(x.shape[1]), 0.0
+    z = (z / np.linalg.norm(z, axis=1, keepdims=True)).astype(np.float32)
+    sizes = [sum(map(len, source)) for source in sources]
+    share = np.concatenate([np.full(int(y.sum()), 0.5 / y.sum())] +
+                           [np.full(size, 0.5 * part / size) for size, part in zip(sizes, shares)]).astype(np.float32)
+    weight, bias = np.zeros(z.shape[1], np.float32), 0.0
     for _ in range(400):
-        error = (1 / (1 + np.exp(-(z @ weight + bias))) - y) * share
+        error = (1 / (1 + np.exp(-(z @ weight + bias))) - y).astype(np.float32) * share
         weight -= 3 * (z.T @ error + 0.001 * weight)
         bias -= 3 * error.sum()
     return mean, sd, weight, bias
 
 
-def score(head, embeddings):
+def score(head, windows):
     mean, sd, weight, bias = head
-    z = (embeddings - mean) / sd
+    z = (windows - mean) / sd
     z /= np.linalg.norm(z, axis=1, keepdims=True)
     return float((1 / (1 + np.exp(-(z @ weight + bias)))).max())
 
 
-features = Features().eval()
+positives, local = [], []
+if args.data:
+    with np.load(args.data) as saved:
+        positives = [saved[key] for key in sorted(saved.files) if key.startswith('positive')]
+        local = [saved[key] for key in sorted(saved.files) if key.startswith('negative')]
+positives += embed(audio_files(args.positives))
+local += embed(audio_files(args.negatives))
+if len(positives) < 2 or len(local) < BLOCKS:
+    sys.exit(f'need at least 2 moans and {BLOCKS} normal audios of your own')
 
+public = []
+if args.nonspeech:
+    held_out = {row['File_ID'] for row in table(args.nonspeech_test_csv)}
+    allowed = {row['Filename'] for row in table(args.nonspeech_csv)
+               if 'freesound' in row['source'] and row['File ID'] not in held_out}
+    public.append(from_zip(args.nonspeech, allowed.__contains__))
+if args.vocalsound:
+    public.append(from_zip(args.vocalsound, lambda name: int(name[1:5]) % 2))
 
-def embed(files):
-    result = []
-    for file in files:
-        parts = windows(file)
-        if parts:
-            with torch.no_grad():
-                result.append(np.stack([features(torch.from_numpy(part)[None])[0].numpy() for part in parts]))
-    return result
+local_share = args.local_share if public else 1.0
+shares = [local_share] + [(1 - local_share) / max(len(public), 1)] * len(public)
 
-
-positives = embed(audio_files(args.positives))
-negatives = embed(audio_files(args.negatives))
-if len(positives) < 2 or len(negatives) < FOLDS:
-    sys.exit(f'need at least 2 positives and {FOLDS} negatives')
-
-unseen_positives = [score(train(positives[:i] + positives[i + 1:], negatives), item) for i, item in enumerate(positives)]
+unseen_positives = [score(fit(positives[:i] + positives[i + 1:], [local, *public], shares), item)
+                    for i, item in enumerate(positives)]
+blocks = np.arange(len(local)) * BLOCKS // len(local)
 unseen_negatives = []
-for fold in range(FOLDS):
-    head = train(positives, [item for i, item in enumerate(negatives) if i % FOLDS != fold])
-    unseen_negatives += [score(head, item) for i, item in enumerate(negatives) if i % FOLDS == fold]
-allowed = int(args.allowed_false_alarms * len(negatives))
-threshold = round(sorted(unseen_negatives, reverse=True)[allowed] + 1e-3, 3)
+for block in range(BLOCKS):
+    head = fit(positives, [[item for item, b in zip(local, blocks) if b != block], *public], shares)
+    unseen_negatives += [score(head, item) for item, b in zip(local, blocks) if b == block]
 
-print(f'threshold {threshold}')
-print(f'unseen positives caught: {sum(s > threshold for s in unseen_positives)}/{len(positives)}')
-print(f'unseen negatives flagged: {sum(s > threshold for s in unseen_negatives)}/{len(negatives)}')
+print(f'unseen moans: {sorted(round(value, 3) for value in unseen_positives)}')
+print(f'at {args.threshold}: moans caught {sum(v > args.threshold for v in unseen_positives)}/{len(positives)}, '
+      f'own normal audio flagged {sum(v > args.threshold for v in unseen_negatives)}/{len(local)}')
 
 args.output.mkdir(parents=True, exist_ok=True)
-graph = Classifier(features, train(positives, negatives)).eval()
+graph = Classifier(features, fit(positives, [local, *public], shares)).eval()
 with torch.no_grad():
     torch.onnx.export(graph, torch.zeros(1, WINDOW), str(args.output / 'gemido.onnx'), input_names=['audio'],
                       output_names=['score'], opset_version=17, dynamo=False)
 offscreen = args.output / 'offscreen.js'
 if offscreen.exists():
-    offscreen.write_text(re.sub(r'const THRESHOLD = [\d.]+;', f'const THRESHOLD = {threshold};', offscreen.read_text()))
+    offscreen.write_text(re.sub(r'const THRESHOLD = [\d.]+;', f'const THRESHOLD = {args.threshold};', offscreen.read_text()))
