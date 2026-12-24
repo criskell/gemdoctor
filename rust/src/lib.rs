@@ -10,7 +10,7 @@ const SEGMENT_STEP: usize = 16;
 const MIN_FRAMES: usize = 30;
 const MAX_SECONDS: usize = 120;
 const DYNAMIC_RANGE_DB: f32 = 60.0;
-const THRESHOLD: f32 = 0.6;
+const THRESHOLD: f32 = 0.5;
 const LANES: usize = 4;
 const BLOCK: usize = 4 * LANES;
 

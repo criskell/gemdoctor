@@ -1,7 +1,7 @@
 (() => {
   const RATE = 16000;
   const MAX_SECONDS = 120;
-  const THRESHOLD = 0.6;
+  const THRESHOLD = 0.5;
   const BANDS = 32;
 
   const bytes = Uint8Array.from(atob('__WASM__'), c => c.charCodeAt(0));
