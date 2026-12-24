@@ -1,7 +1,6 @@
 import '../extension/reference.js';
 import { pcm, synth } from '../tools/pcm.mjs';
 
-if (process.env.WASM) await import('../extension/detector-wasm.js');
 const ref = process.argv[2];
 const noisy = (a, amp) => a.map((v, i) => v + amp * Math.sin(i * i * 12.9898));
 const pad = a => { const o = new Float32Array(a.length + 16000 * 8); o.set(a, 16000 * 3 + 137); return noisy(o, 0.01); };

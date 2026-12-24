@@ -5,7 +5,7 @@
   "description": "Bloqueia o gemidão do zap no WhatsApp Web antes de tocar.",
   "content_scripts": [{
     "matches": ["https://web.whatsapp.com/*"],
-    "js": ["detector.js", "detector-wasm.js", "reference.js", "fonts.js", "toast.js", "page.js"],
+    "js": ["detector.js", "reference.js", "fonts.js", "toast.js", "page.js"],
     "run_at": "document_start",
     "world": "MAIN"
   }]
