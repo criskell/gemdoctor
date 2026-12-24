@@ -1,3 +1,5 @@
+import { existsSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import '../extension/reference.js';
 import { pcm, synth } from '../tools/pcm.mjs';
 
@@ -18,6 +20,10 @@ const cases = [
   [false, 'tom puro', synth('sine=f=440:d=8')],
   [false, 'ao contrário', pcm(ref, ['-af', 'areverse'])],
 ];
+const local = new URL('local/', import.meta.url);
+if (existsSync(local)) {
+  for (const name of readdirSync(local)) cases.push([true, `local/${name}`, pcm(fileURLToPath(new URL(name, local)))]);
+}
 for (const f of process.argv.slice(3)) cases.push([false, f, pcm(f)]);
 
 let failed = 0;
