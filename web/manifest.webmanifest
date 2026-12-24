@@ -1,0 +1,13 @@
+{
+  "name": "GemDoctor",
+  "short_name": "GemDoctor",
+  "start_url": "./",
+  "display": "standalone",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }],
+  "share_target": {
+    "action": "./share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": { "files": [{ "name": "file", "accept": ["audio/*", "video/*"] }] }
+  }
+}

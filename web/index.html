@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<title>GemDoctor</title>
+<body style="font:18px sans-serif;max-width:420px;margin:40px auto;padding:0 16px">
+<h1>É gemidão?</h1>
+<p>Escolha o áudio ou vídeo. A análise é feita no aparelho e nada toca.</p>
+<input type="file" id="file" accept="audio/*,video/*">
+<p id="out" role="status" style="font-size:28px"></p>
+<script src="detector.js"></script>
+<script src="detector-wasm.js"></script>
+<script src="reference.js"></script>
+<script>
+async function check(file) {
+  out.textContent = 'Analisando…';
+  try {
+    const audio = await new OfflineAudioContext(1, 1, Gemidao.RATE).decodeAudioData(await file.arrayBuffer());
+    const hit = Gemidao.score(audio.getChannelData(0), GEMIDAO_REFERENCE) >= Gemidao.THRESHOLD;
+    out.textContent = hit ? '🚨 É cilada!' : '✅ Não é o gemidão conhecido.';
+  } catch {
+    out.textContent = 'Não consegui ler o áudio desse arquivo.';
+  }
+}
+const out = document.getElementById('out');
+document.getElementById('file').onchange = e => e.target.files[0] && check(e.target.files[0]);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+caches.open('shared').then(async c => {
+  const r = await c.match('file');
+  if (r) { await c.delete('file'); check(await r.blob()); }
+});
+</script>
